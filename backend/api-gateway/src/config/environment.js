@@ -21,6 +21,10 @@ const env = {
   // Redis — membership cache (từ V1)
   REDIS_URL:                process.env.REDIS_URL                || 'redis://localhost:6379',
   MEMBER_CACHE_TTL_SECONDS: Number(process.env.MEMBER_CACHE_TTL_SECONDS) || 300,
+
+  // Reset password browser landing page -> app deep link.
+  RESET_PASSWORD_APP_LINK: process.env.RESET_PASSWORD_APP_LINK || 'projectmanagementapp://reset-password',
+  RESET_PASSWORD_EXPO_LINK: process.env.RESET_PASSWORD_EXPO_LINK || '',
 };
 
 module.exports = env;

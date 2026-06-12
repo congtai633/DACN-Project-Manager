@@ -24,6 +24,13 @@ const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email').toLowerCase(),
 });
 
+const verifyResetPinSchema = z.object({
+  email: z.string().email('Invalid email').toLowerCase(),
+  pin: z
+    .string()
+    .regex(/^\d{4}$/, 'PIN must be exactly 4 digits'),
+});
+
 const resetPasswordSchema = z.object({
   token:    z.string().min(1, 'Token is required'),
   password: z
@@ -49,6 +56,7 @@ module.exports = {
   loginSchema,
   refreshTokenSchema,
   forgotPasswordSchema,
+  verifyResetPinSchema,
   resetPasswordSchema,
   changePasswordSchema,
 };

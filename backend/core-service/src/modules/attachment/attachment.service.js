@@ -11,15 +11,17 @@ const EVENTS   = require('../../shared/events/eventNames');
  * Thay thế bằng AWS S3 / GCS SDK thực tế trong production.
  */
 const storageAdapter = {
-  upload: async (file) => ({
-    storageKey: `uploads/${Date.now()}_${file.originalname}`,
-    storageUrl: `https://cdn.example.com/uploads/${Date.now()}_${file.originalname}`,
-    previewUrl: file.mimetype.startsWith('image/')
-      ? `https://cdn.example.com/previews/${Date.now()}_${file.originalname}`
-      : null,
-  }),
+  upload: async (file) => {
+    const safeName = String(file.originalname || 'attachment').replace(/[\/]/g, '_');
+    const storageKey = `uploads/${Date.now()}_${safeName}`;
+    return {
+      storageKey,
+      storageUrl: `/api/core/attachments/pending/view`,
+      previewUrl: file.mimetype?.startsWith('image/') ? `/api/core/attachments/pending/view` : null,
+      data: file.buffer,
+    };
+  },
   delete: async (storageKey) => {
-    // AWS: s3.deleteObject({ Bucket, Key: storageKey }).promise()
     console.log(`[storage] deleted ${storageKey}`);
   },
 };
@@ -72,6 +74,7 @@ const uploadAttachment = async ({ userId, workspaceId, role }, file, body) => {
     storageKey:   stored.storageKey,
     storageUrl:   stored.storageUrl,
     previewUrl:   stored.previewUrl,
+    data:         stored.data,
     uploadedBy:   userId,
     workspaceId,
     targetType:   body.targetType,
@@ -90,6 +93,13 @@ const uploadAttachment = async ({ userId, workspaceId, role }, file, body) => {
 
 const getAttachments = (targetId, targetType) =>
   repo.findByTarget(targetId, targetType);
+
+const getAttachmentFile = async (attachmentId) => {
+  const att = await repo.findByIdWithData(attachmentId);
+  if (!att) throw new AppError('Attachment not found', 404);
+  if (!att.data) throw new AppError('File data not found. Please upload the file again.', 404);
+  return att;
+};
 
 const deleteAttachment = async ({ userId, role }, attachmentId) => {
   const att = await repo.findById(attachmentId);
@@ -111,6 +121,6 @@ const getWorkspaceStorageUsed = (workspaceId) =>
   repo.sumSizeByWorkspace(workspaceId);
 
 module.exports = {
-  uploadAttachment, getAttachments,
+  uploadAttachment, getAttachments, getAttachmentFile,
   deleteAttachment, getWorkspaceStorageUsed,
 };

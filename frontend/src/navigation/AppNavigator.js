@@ -1,6 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import * as ExpoLinking from "expo-linking";
 
 import BottomTabs from "./BottomTabs";
 
@@ -24,14 +25,28 @@ import { selectIsAuthenticated } from "../redux-thunk";
 
 import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 import ResetPasswordScreen from "../screens/ResetPasswordScreen";
+import VerifyResetPinScreen from "../screens/VerifyResetPinScreen";
 
 const Stack = createNativeStackNavigator();
 
 export const linking = {
-  prefixes: ["projectmanagementapp://", "exp://"],
+  prefixes: [
+    ExpoLinking.createURL("/"),
+    "projectmanagementapp://",
+    "projectmanagementapp:///",
+    "exp://",
+    "http://localhost:3000",
+  ],
   config: {
     screens: {
-      ResetPassword: "reset-password",
+      VerifyResetPin: {
+        path: "verify-reset-pin",
+        parse: { email: (email) => String(email || "") },
+      },
+      ResetPassword: {
+        path: "reset-password",
+        parse: { token: (token) => String(token || ""), email: (email) => String(email || "") },
+      },
     },
   },
 };
@@ -40,7 +55,7 @@ export default function AppNavigator() {
   const isAuthenticated = useSelector(selectIsAuthenticated);
 
   return (
-    <Stack.Navigator>
+    <Stack.Navigator initialRouteName={isAuthenticated ? "MainTabs" : "Login"}>
       {!isAuthenticated ? (
         <>
           <Stack.Screen
@@ -68,12 +83,13 @@ export default function AppNavigator() {
           />
 
           <Stack.Screen
-            name="ResetPassword"
-            component={ResetPasswordScreen}
+            name="VerifyResetPin"
+            component={VerifyResetPinScreen}
             options={{
               headerShown: false,
             }}
           />
+
         </>
       ) : (
         <>
@@ -165,6 +181,12 @@ export default function AppNavigator() {
           />
         </>
       )}
+
+      <Stack.Screen
+        name="ResetPassword"
+        component={ResetPasswordScreen}
+        options={{ headerShown: false }}
+      />
     </Stack.Navigator>
   );
 }

@@ -128,7 +128,13 @@ async function normalizeTasksWithProjects(data) {
 
   projects.forEach((project) => {
     const projectId = project.id || project._id || project.projectId;
-    if (projectId) projectMap[String(projectId)] = project.name || project.title || "No project";
+    const workspaceId = project.workspaceId || project.workspace?._id || project.workspace?.id || project.workspace?.workspaceId || null;
+    if (projectId) {
+      projectMap[String(projectId)] = {
+        name: project.name || project.title || "No project",
+        workspaceId,
+      };
+    }
 
     const projectMembers = [
       ...(Array.isArray(project.memberDetails) ? project.memberDetails : []),
@@ -157,7 +163,8 @@ async function normalizeTasksWithProjects(data) {
 
     return normalizeTask({
       ...task,
-      projectName: task.projectName || task.project?.name || projectMap[String(projectId)],
+      projectName: task.projectName || task.project?.name || projectMap[String(projectId)]?.name,
+      workspaceId: task.workspaceId || task.project?.workspaceId || projectMap[String(projectId)]?.workspaceId || task.workspace?._id || task.workspace?.id || null,
       ...(assigneeInfo
         ? {
             assignee: task.assignee && typeof task.assignee === "object" ? { ...assigneeInfo, ...task.assignee } : assigneeInfo,

@@ -7,6 +7,7 @@ const {
   loginSchema,
   refreshTokenSchema,
   forgotPasswordSchema,
+  verifyResetPinSchema,
   resetPasswordSchema,
   changePasswordSchema,
 } = require('./auth.schema');
@@ -14,11 +15,12 @@ const {
 const router = Router();
 
 // ─── Public ───────────────────────────────────────────────────────────────────
-router.post('/register',       validate(registerSchema),       controller.register);
-router.post('/login',          validate(loginSchema),          controller.login);
-router.post('/refresh-token',  validate(refreshTokenSchema),   controller.refreshToken);
-router.post('/forgot-password',validate(forgotPasswordSchema), controller.forgotPassword);
-router.post('/reset-password', validate(resetPasswordSchema),  controller.resetPassword);
+router.post('/register',         validate(registerSchema),         controller.register);
+router.post('/login',            validate(loginSchema),            controller.login);
+router.post('/refresh-token',    validate(refreshTokenSchema),     controller.refreshToken);
+router.post('/forgot-password',  validate(forgotPasswordSchema),   controller.forgotPassword);
+router.post('/verify-reset-pin', validate(verifyResetPinSchema),   controller.verifyResetPin);
+router.post('/reset-password',   validate(resetPasswordSchema),    controller.resetPassword);
 
 // ─── Protected ────────────────────────────────────────────────────────────────
 router.post('/logout',          authenticate, controller.logout);

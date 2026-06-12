@@ -125,6 +125,17 @@ export const forgotPasswordThunk = createAsyncThunk(
   }
 );
 
+export const verifyResetPinThunk = createAsyncThunk(
+  "auth/verifyResetPin",
+  async ({ email, pin }) => {
+    const data = await apiRequest("/api/iam/auth/verify-reset-pin", {
+      method: "POST",
+      body: JSON.stringify({ email, pin }),
+    });
+    return data;
+  }
+);
+
 export const resetPasswordThunk = createAsyncThunk(
   "auth/resetPassword",
   async ({ token, password }) => {

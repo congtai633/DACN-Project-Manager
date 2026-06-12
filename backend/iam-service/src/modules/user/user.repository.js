@@ -12,6 +12,9 @@ const findByEmail = (email) =>
 const findByEmailWithPassword = (email) =>
   User.findOne({ email: email.toLowerCase() }).select('+password +refreshTokenHash');
 
+const findByEmailWithResetToken = (email) =>
+  User.findOne({ email: email.toLowerCase() }).select('+resetPasswordToken +resetPasswordExpires');
+
 const findByResetToken = (token) =>
   User.findOne({
     resetPasswordToken:   token,
@@ -40,6 +43,7 @@ module.exports = {
   findByIdWithPassword,
   findByEmail,
   findByEmailWithPassword,
+  findByEmailWithResetToken,
   findByResetToken,
   findByNameOrEmail,
   create,

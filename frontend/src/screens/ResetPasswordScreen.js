@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   StyleSheet,
@@ -23,12 +23,21 @@ export default function ResetPasswordScreen({ navigation, route }) {
   const { isDarkMode } = React.useContext(ThemeContext);
   const theme = getScreenTheme(isDarkMode);
 
-  // Fallback to manual entry if deep link doesn't provide token
-  const [token, setToken] = useState(route.params?.token || "");
+  const [token, setToken] = useState(route.params?.token || route.params?.resetToken || "");
+  const [email, setEmail] = useState(route.params?.email || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (route.params?.token || route.params?.resetToken) {
+      setToken(String(route.params.token || route.params.resetToken));
+    }
+    if (route.params?.email) {
+      setEmail(String(route.params.email));
+    }
+  }, [route.params?.token, route.params?.resetToken, route.params?.email]);
 
   const isPasswordValid = (value) => {
     return (
@@ -43,7 +52,16 @@ export default function ResetPasswordScreen({ navigation, route }) {
   const passwordMatched = confirmPassword.length === 0 || password === confirmPassword;
 
   const handleResetPassword = async () => {
-    if (!token.trim() || !password.trim() || !confirmPassword.trim()) {
+    if (!token.trim()) {
+      Alert.alert(
+        "Lỗi",
+        "Phiên xác thực đã hết hạn hoặc chưa xác thực mã PIN. Vui lòng gửi lại mã PIN.",
+        [{ text: "OK", onPress: () => navigation.navigate("ForgotPassword") }]
+      );
+      return;
+    }
+
+    if (!password.trim() || !confirmPassword.trim()) {
       Alert.alert("Lỗi", "Vui lòng nhập đầy đủ thông tin");
       return;
     }
@@ -114,7 +132,8 @@ export default function ResetPasswordScreen({ navigation, route }) {
           </View>
 
           <Text style={[styles.title, { color: theme.text }]}>Reset Password</Text>
-          <Text style={[styles.subtitle, { color: theme.subText }]}>Nhập mã khôi phục và mật khẩu mới</Text>
+          <Text style={[styles.subtitle, { color: theme.subText }]}>Nhập mật khẩu mới cho tài khoản của bạn</Text>
+          {email ? <Text style={[styles.emailText, { color: theme.subText }]}>{email}</Text> : null}
         </LinearGradient>
 
         <LinearGradient
@@ -127,19 +146,6 @@ export default function ResetPasswordScreen({ navigation, route }) {
             },
           ]}
         >
-          <TextInput
-            label="Mã khôi phục (Token)"
-            value={token}
-            onChangeText={setToken}
-            mode="outlined"
-            autoCapitalize="none"
-            style={[styles.input, { backgroundColor: theme.surface }]}
-            textColor={theme.text}
-            outlineColor={theme.border}
-            activeOutlineColor={BLUE}
-            left={<TextInput.Icon icon="key-outline" />}
-          />
-
           <TextInput
             label="Mật khẩu mới"
             value={password}
@@ -200,6 +206,14 @@ export default function ResetPasswordScreen({ navigation, route }) {
           </Button>
 
           <View style={styles.backRow}>
+            <Button
+              mode="text"
+              compact
+              textColor={BLUE}
+              onPress={() => navigation.navigate("VerifyResetPin", { email })}
+            >
+              Quay lại nhập PIN
+            </Button>
             <Button
               mode="text"
               compact
@@ -274,6 +288,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
+  emailText: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   formCard: {
     borderRadius: 28,
     padding: 18,
@@ -282,9 +301,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
-  },
-  input: {
-    marginBottom: 14,
   },
   inputSmallGap: {
     marginBottom: 8,
@@ -315,5 +331,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    flexWrap: "wrap",
+    gap: 6,
   },
 });

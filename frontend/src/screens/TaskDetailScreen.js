@@ -39,6 +39,7 @@ import {
   fetchTaskCommentsThunk,
   fetchTasks,
   selectCurrentUser,
+  selectMyTasks,
   selectProjects,
   selectTasks,
   selectWorkspaces,
@@ -47,7 +48,7 @@ import {
   updateTaskThunk,
   uploadTaskAttachmentThunk,
 } from "../redux-thunk";
-import { API_BASE_URL, apiRequest } from "../redux-thunk/api/client";
+import { API_BASE_URL, apiRequest, getAccessToken } from "../redux-thunk/api/client";
 
 const BLUE = "#2563EB";
 const TEAL = "#0EA5A8";
@@ -113,7 +114,20 @@ function getAttachmentSizeText(item) {
   return size ? `${Math.round(Number(size) / 1024)} KB` : "File";
 }
 
+function getAttachmentFileName(item = {}) {
+  const rawName = item.name || item.originalName || item.filename || item.fileName || "attachment";
+  return String(rawName)
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/\s+/g, " ")
+    .trim() || "attachment";
+}
+
 function buildAttachmentUrl(item, mode = "view") {
+  const id = item.id || item._id || item.attachmentId || item.fileId;
+  if (id && !String(id).startsWith("local-")) {
+    return `${API_BASE_URL}/api/core/attachments/${encodeURIComponent(id)}/${mode === "download-page" ? "download-page" : mode === "download" ? "download" : "view"}`;
+  }
+
   const rawUrl =
     (mode === "download"
       ? item.downloadUrl || item.downloadURL || item.url || item.fileUrl || item.storageUrl || item.uri || item.path
@@ -121,10 +135,7 @@ function buildAttachmentUrl(item, mode = "view") {
 
   if (rawUrl && /^https?:\/\//i.test(rawUrl)) return rawUrl;
   if (rawUrl && rawUrl.startsWith("/")) return `${API_BASE_URL}${rawUrl}`;
-
-  const id = item.id || item._id || item.attachmentId || item.fileId;
-  if (!id) return null;
-  return `${API_BASE_URL}/api/core/attachments/${encodeURIComponent(id)}/${mode === "download" ? "download" : "view"}`;
+  return null;
 }
 
 function AttachmentCard({ item, theme, isDarkMode, onView, onDownload, onDelete }) {
@@ -248,12 +259,14 @@ export default function TaskDetailScreen({ route, navigation }) {
   const { taskId } = route.params || {};
   const dispatch = useDispatch();
   const tasks = useSelector(selectTasks);
+  const myTasks = useSelector(selectMyTasks);
   const projects = useSelector(selectProjects);
   const workspaces = useSelector(selectWorkspaces);
   const currentUser = useSelector(selectCurrentUser);
   const userName = currentUser?.fullName || currentUser?.name || "Người dùng";
   const task = React.useMemo(() => {
-    const foundTask = tasks.find((item) => String(item.id) === String(taskId));
+    const allKnownTasks = [...(tasks || []), ...(myTasks || [])];
+    const foundTask = allKnownTasks.find((item) => String(item.id || item._id || item.taskId) === String(taskId));
     if (foundTask) return foundTask;
 
     return {
@@ -268,7 +281,7 @@ export default function TaskDetailScreen({ route, navigation }) {
       comments: [],
       attachments: [],
     };
-  }, [tasks, taskId]);
+  }, [tasks, myTasks, taskId]);
 
   const [visible, setVisible] = React.useState(false);
   const [comment, setComment] = React.useState("");
@@ -1058,28 +1071,42 @@ export default function TaskDetailScreen({ route, navigation }) {
 
 
   const openAttachmentUrl = async (item, mode) => {
-    const url = buildAttachmentUrl(item, mode);
-    if (!url) {
+    const baseUrl = buildAttachmentUrl(item, mode);
+    if (!baseUrl) {
       Alert.alert("Không mở được file", "File này chưa có đường dẫn để mở hoặc tải.");
       return;
     }
 
     try {
+      const token = await getAccessToken();
+      const separator = baseUrl.includes("?") ? "&" : "?";
+      const url = token ? `${baseUrl}${separator}access_token=${encodeURIComponent(token)}` : baseUrl;
       const canOpen = await Linking.canOpenURL(url);
       if (!canOpen) throw new Error("Cannot open URL");
       await Linking.openURL(url);
     } catch (error) {
       console.log("Open attachment error:", error);
       Alert.alert(
-        mode === "download" ? "Không tải được file" : "Không mở được file",
-        "Backend cần trả về url/downloadUrl hoặc route view/download phải cho phép truy cập file.",
+        (mode === "download" || mode === "download-page") ? "Không tải được file" : "Không mở được file",
+        "Không mở được file. Hãy kiểm tra lại backend attachment view/download route.",
       );
     }
   };
 
   const handleViewAttachment = (item) => openAttachmentUrl(item, "view");
 
-  const handleDownloadAttachment = (item) => openAttachmentUrl(item, "download");
+  const handleDownloadAttachment = async (item) => {
+    const baseUrl = buildAttachmentUrl(item, "download-page");
+    if (!baseUrl) {
+      Alert.alert("Không tải được file", "File này chưa có đường dẫn tải về.");
+      return;
+    }
+
+    // Không thêm dependency mới để Docker build không phải tải package mới.
+    // Backend route /download đã trả Content-Disposition: attachment,
+    // nên Linking.openURL sẽ mở trình duyệt/hệ thống để lưu file.
+    return openAttachmentUrl(item, "download-page");
+  };
 
   const handleDeleteAttachment = (item) => {
     if (!canDeleteAttachment) {

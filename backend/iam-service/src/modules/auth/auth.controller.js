@@ -33,7 +33,14 @@ const forgotPassword = async (req, res, next) => {
   try {
     await authService.forgotPassword(req.body.email);
     // Luôn trả 200 dù email có tồn tại hay không (tránh user enumeration)
-    return response.ok(res, null, 'If that email exists, a reset link has been sent');
+    return response.ok(res, null, 'If that email exists, a 4-digit reset PIN has been sent');
+  } catch (err) { next(err); }
+};
+
+const verifyResetPin = async (req, res, next) => {
+  try {
+    const result = await authService.verifyResetPin(req.body);
+    return response.ok(res, result, 'Reset PIN verified');
   } catch (err) { next(err); }
 };
 
@@ -57,6 +64,7 @@ module.exports = {
   refreshToken,
   logout,
   forgotPassword,
+  verifyResetPin,
   resetPassword,
   changePassword,
 };

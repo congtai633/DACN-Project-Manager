@@ -266,11 +266,23 @@ export default function DashboardScreen({ navigation }) {
 
   const scopedProjects = selectedWorkspaceId
     ? projects.filter((project) => String(project.workspaceId || project.workspace?.id || project.workspace?._id || "") === String(selectedWorkspaceId))
-    : [];
+    : projects;
+
+  const scopedProjectIds = new Set(
+    scopedProjects
+      .map((project) => String(project.id || project._id || project.projectId || ""))
+      .filter(Boolean),
+  );
 
   const scopedTasks = selectedWorkspaceId
-    ? tasks.filter((task) => String(task.workspaceId || task.project?.workspaceId || "") === String(selectedWorkspaceId))
-    : [];
+    ? tasks.filter((task) => {
+        const taskWorkspaceId = task.workspaceId || task.project?.workspaceId || task.workspace?._id || task.workspace?.id || "";
+        if (String(taskWorkspaceId) === String(selectedWorkspaceId)) return true;
+
+        const taskProjectId = task.projectId || task.project?.id || task.project?._id || "";
+        return taskProjectId && scopedProjectIds.has(String(taskProjectId));
+      })
+    : tasks;
 
   const doneTasks = scopedTasks.filter((task) => task.status === "Done").length;
   const pendingTasks = scopedTasks.filter((task) => task.status !== "Done").length;

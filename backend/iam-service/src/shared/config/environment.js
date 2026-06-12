@@ -25,6 +25,10 @@ const env = {
   SMTP_PASS:  process.env.SMTP_PASS  || '',
   EMAIL_FROM: process.env.EMAIL_FROM || 'noreply@yourapp.com',
 
+  // Browser link used in email. It opens a small gateway page first, then redirects to the mobile app.
+  RESET_PASSWORD_WEB_URL: process.env.RESET_PASSWORD_WEB_URL || 'http://localhost:3000/reset-password',
+
+  // Kept for backward compatibility with old code/config. Do not use this as the email href when it is a custom scheme.
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
 };
 

@@ -62,6 +62,62 @@ app.get('/health/all', async (_, res) => {
   });
 });
 
+
+// ─── Reset password browser landing page — public ────────────────────────────
+// Email clients are safer with an HTTP link. This page redirects that link into
+// the mobile app deep link: projectmanagementapp://reset-password?token=...
+app.get('/reset-password', (req, res) => {
+  const token = String(req.query.token || '').trim();
+  const encodedToken = encodeURIComponent(token);
+
+  const appendToken = (base) => {
+    const cleanBase = String(base || '').trim().replace(/\/+$/, '');
+    if (!cleanBase) return '';
+    return `${cleanBase}${cleanBase.includes('?') ? '&' : '?'}token=${encodedToken}`;
+  };
+
+  const appLink = appendToken(env.RESET_PASSWORD_APP_LINK || 'projectmanagementapp://reset-password');
+  const expoLink = appendToken(env.RESET_PASSWORD_EXPO_LINK || '');
+
+  if (!token) {
+    return res.status(400).send('<h2>Missing reset token</h2><p>Please open the reset password link from your email again.</p>');
+  }
+
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self';");
+
+  return res.status(200).type('html').send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open Reset Password</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 28px; background: #f8fafc; color: #0f172a; }
+    .card { max-width: 520px; margin: 40px auto; background: white; border: 1px solid #e2e8f0; border-radius: 24px; padding: 28px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08); }
+    h1 { margin: 0 0 12px; font-size: 28px; }
+    p { color: #64748b; line-height: 1.55; }
+    a.button { display: block; text-align: center; margin: 14px 0; padding: 14px 18px; border-radius: 14px; text-decoration: none; font-weight: 800; }
+    .primary { background: #0ea5a8; color: white; }
+    .secondary { background: #e0f2fe; color: #0369a1; }
+    code { display: block; overflow-wrap: anywhere; padding: 12px; background: #f1f5f9; border-radius: 12px; color: #334155; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Reset Password</h1>
+    <p>Đang mở màn hình Reset Password trong app. Nếu app không tự mở, bấm nút bên dưới.</p>
+    <a class="button primary" href="${appLink}">Open Reset Password in App</a>
+    ${expoLink ? `<a class="button secondary" href="${expoLink}">Open in Expo Go</a>` : ''}
+    <p>Nếu vẫn không mở được, copy token này rồi dán vào màn hình Reset Password:</p>
+    <code>${token}</code>
+  </div>
+  <script>
+    setTimeout(function () { window.location.href = ${JSON.stringify(appLink)}; }, 250);
+  </script>
+</body>
+</html>`);
+});
+
 // ─── Internal cache invalidation — không qua auth (từ V1) ────────────────────
 // IAM gọi endpoint này sau mỗi lần membership thay đổi
 // Bảo vệ bằng x-internal-secret bên trong handler

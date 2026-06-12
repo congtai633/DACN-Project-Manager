@@ -11,6 +11,7 @@ const PUBLIC_PATHS = [
   '/api/iam/auth/refresh-token',
   '/api/iam/auth/forgot-password',
   '/api/iam/auth/reset-password',
+  '/api/iam/auth/verify-reset-pin',
 ];
 
 const isPublicPath = (path) =>
@@ -32,14 +33,17 @@ const authMiddleware = async (req, res, next) => {
   if (isPublicPath(req.path)) return next();
 
   const authHeader = req.headers['authorization'];
-  if (!authHeader?.startsWith('Bearer ')) {
+  const queryToken = req.query?.access_token || req.query?.token;
+  const token = authHeader?.startsWith('Bearer ')
+    ? authHeader.split(' ')[1]
+    : queryToken;
+
+  if (!token) {
     return res.status(401).json({
       success: false,
       message: 'Unauthorized: Missing or invalid Authorization header',
     });
   }
-
-  const token = authHeader.split(' ')[1];
 
   let payload;
   try {

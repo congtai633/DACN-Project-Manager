@@ -3,9 +3,15 @@ const userRepo  = require('../user/user.repository');
 const { hash, compare }           = require('../../shared/utils/hash');
 const { generateTokenPair,
         verifyRefreshToken }       = require('../../shared/utils/jwt.helper');
-const { sendResetPasswordEmail }  = require('../../shared/utils/mailer');
+const { sendResetPasswordPinEmail } = require('../../shared/utils/mailer');
 const AppError                    = require('../../shared/utils/AppError');
 const env                         = require('../../shared/config/environment');
+
+const RESET_PIN_EXPIRES_MINUTES = 10;
+const RESET_TOKEN_EXPIRES_MINUTES = 15;
+
+const generateResetPin = () =>
+  crypto.randomInt(0, 10000).toString().padStart(4, '0');
 
 // ─── Register ─────────────────────────────────────────────────────────────────
 const register = async ({ fullName, email, password }) => {
@@ -72,21 +78,57 @@ const logout = async (userId) => {
   await userRepo.updateById(userId, { refreshTokenHash: null });
 };
 
-// ─── Forgot Password ──────────────────────────────────────────────────────────
+// ─── Forgot Password: gửi mã PIN 4 số qua email ──────────────────────────────
 const forgotPassword = async (email) => {
   const user = await userRepo.findByEmail(email);
-  if (!user) return; // không tiết lộ email có tồn tại hay không
+  if (!user) {
+    if (env.NODE_ENV !== 'production') {
+      console.log(`[RESET PIN DEBUG] No account found for email: ${email}`);
+    }
+    return; // không tiết lộ email có tồn tại hay không
+  }
+
+  const pin = generateResetPin();
+  const pinHash = await hash(pin);
+  const expires = new Date(Date.now() + RESET_PIN_EXPIRES_MINUTES * 60 * 1000);
+
+  await userRepo.updateById(user._id, {
+    resetPasswordToken:   pinHash,
+    resetPasswordExpires: expires,
+  });
+
+  await sendResetPasswordPinEmail(user.email, pin, RESET_PIN_EXPIRES_MINUTES);
+};
+
+// ─── Verify Reset PIN: PIN đúng thì cấp resetToken tạm thời ──────────────────
+const verifyResetPin = async ({ email, pin }) => {
+  const user = await userRepo.findByEmailWithResetToken(email);
+
+  if (!user || !user.resetPasswordToken || !user.resetPasswordExpires) {
+    throw new AppError('Invalid or expired reset PIN', 400);
+  }
+
+  if (user.resetPasswordExpires.getTime() <= Date.now()) {
+    throw new AppError('Invalid or expired reset PIN', 400);
+  }
+
+  let isPinValid = false;
+  try {
+    isPinValid = await compare(String(pin), user.resetPasswordToken);
+  } catch {
+    isPinValid = false;
+  }
+  if (!isPinValid) throw new AppError('Invalid or expired reset PIN', 400);
 
   const resetToken = crypto.randomBytes(32).toString('hex');
-  const expires    = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
+  const expires = new Date(Date.now() + RESET_TOKEN_EXPIRES_MINUTES * 60 * 1000);
 
   await userRepo.updateById(user._id, {
     resetPasswordToken:   resetToken,
     resetPasswordExpires: expires,
   });
 
-  const resetLink = `${env.CLIENT_URL}/reset-password?token=${resetToken}`;
-  await sendResetPasswordEmail(user.email, resetLink);
+  return { resetToken, expiresAt: expires };
 };
 
 // ─── Reset Password ───────────────────────────────────────────────────────────
@@ -124,6 +166,7 @@ module.exports = {
   refreshToken,
   logout,
   forgotPassword,
+  verifyResetPin,
   resetPassword,
   changePassword,
 };

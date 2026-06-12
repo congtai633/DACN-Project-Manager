@@ -2,6 +2,7 @@ const Attachment = require('./attachment.model');
 
 const create           = (data) => Attachment.create(data);
 const findById         = (id)   => Attachment.findById(id);
+const findByIdWithData = (id)   => Attachment.findById(id).select('+data');
 const findByTarget     = (targetId, targetType) =>
   Attachment.find({ targetId, targetType });
 const findByWorkspace  = (workspaceId) =>
@@ -15,6 +16,6 @@ const sumSizeByWorkspace = (workspaceId) =>
   ]).then((r) => r[0]?.total ?? 0);
 
 module.exports = {
-  create, findById, findByTarget, findByWorkspace,
+  create, findById, findByIdWithData, findByTarget, findByWorkspace,
   deleteById, sumSizeByWorkspace,
 };

@@ -12,6 +12,7 @@ const attachmentSchema = new mongoose.Schema(
     storageKey:   { type: String, required: true },           // S3 / GCS key
     storageUrl:   { type: String, required: true },           // public URL
     previewUrl:   { type: String, default: null },
+    data:         { type: Buffer, default: null, select: false },
 
     uploadedBy:  { type: mongoose.Schema.Types.ObjectId, required: true },
     workspaceId: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -20,7 +21,7 @@ const attachmentSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    toJSON: { transform: (_, ret) => { delete ret.__v; delete ret.storageKey; return ret; } },
+    toJSON: { transform: (_, ret) => { delete ret.__v; delete ret.storageKey; delete ret.data; return ret; } },
   }
 );
 

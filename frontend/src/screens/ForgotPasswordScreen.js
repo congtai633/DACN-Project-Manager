@@ -25,8 +25,10 @@ export default function ForgotPasswordScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const normalizedEmail = email.trim().toLowerCase();
+
   const handleForgotPassword = async () => {
-    if (!email.trim() || !email.includes("@")) {
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
       Alert.alert("Lỗi", "Vui lòng nhập một email hợp lệ");
       return;
     }
@@ -36,14 +38,17 @@ export default function ForgotPasswordScreen({ navigation }) {
 
       await apiRequest("/api/iam/auth/forgot-password", {
         method: "POST",
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: normalizedEmail }),
       });
 
       Alert.alert(
-        "Thành công",
-        "Nếu email này tồn tại trong hệ thống, chúng tôi đã gửi liên kết khôi phục mật khẩu.",
+        "Kiểm tra email",
+        "Nếu email này tồn tại trong hệ thống, chúng tôi đã gửi mã PIN 4 số để khôi phục mật khẩu.",
         [
-          { text: "OK", onPress: () => navigation.navigate("Login") }
+          {
+            text: "Nhập mã PIN",
+            onPress: () => navigation.navigate("VerifyResetPin", { email: normalizedEmail }),
+          },
         ]
       );
     } catch (error) {
@@ -84,7 +89,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           </View>
 
           <Text style={[styles.title, { color: theme.text }]}>Forgot Password?</Text>
-          <Text style={[styles.subtitle, { color: theme.subText }]}>Nhập email của bạn để nhận liên kết khôi phục mật khẩu</Text>
+          <Text style={[styles.subtitle, { color: theme.subText }]}>Nhập email của bạn để nhận mã PIN 4 số khôi phục mật khẩu</Text>
         </LinearGradient>
 
         <LinearGradient
@@ -122,7 +127,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             style={styles.submitButton}
             contentStyle={styles.buttonContent}
           >
-            Gửi Yêu Cầu
+            Gửi mã PIN
           </Button>
 
           <View style={styles.backRow}>
